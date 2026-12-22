@@ -23,9 +23,29 @@ export {
   stationsToCSV,
   routesToCSV,
   tracksToCSV,
+  allDataToCSV,
   exportSave,
 } from './exporters.js';
 export type { ExportFormat } from './exporters.js';
+
+// Editing
+export { syncStats, setElapsedTime } from './edit/stats.js';
+export { removeTrains, resetRunningState } from './edit/reset.js';
+export type { ResetOptions, ResetResult, RemoveTrainsResult } from './edit/reset.js';
+export { removeRoutes, restoreRoutes, checkIntegrity } from './edit/routes.js';
+export type { RouteSidecar, RestoreResult, RouteMessages, IntegrityReport } from './edit/routes.js';
+export { toEditableCSV, readEditableCSV } from './edit/editable-csv.js';
+export type { CsvImport, CsvChange } from './edit/editable-csv.js';
+export { simplifyTracks, checkTracks } from './edit/simplify.js';
+export type { SimplifyOptions, SimplifyResult } from './edit/simplify.js';
+
+// 2D to 3D World conversion
+export { convertTo3DWorld } from './world3d/convert.js';
+export type { ConversionReport } from './world3d/convert.js';
+export { makeGround, tilesNeeded, TILE_SIZE, TILE_ZOOM } from './world3d/ground.js';
+export type { Ground, Tile } from './world3d/ground.js';
+export { CITIES } from './world3d/cities.js';
+export type { City } from './world3d/cities.js';
 
 // Analysis functions
 export { analyzeRoutes } from './analysis/route-analysis.js';

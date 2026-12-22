@@ -81,7 +81,7 @@ export function checkRouteCompleteness(data: SaveGameData): RouteCompletenessRes
 
     return {
       id: route.id,
-      name: route.name || '(unnamed)',
+      name: route.fullName || route.name || '(unnamed)',
       bullet: (route as any).bullet || '',
       variantName: (route as any).variantName || '',
       stNodeCount: stNodes.length,

@@ -12,6 +12,8 @@
  * entry so we don't need a compression library.
  */
 
+import { csvCell, csvFile } from './csv.js';
+import { toEditableCSV } from './edit/editable-csv.js';
 import type { MetroSaveData } from './types.js';
 
 type LngLat = [number, number];
@@ -23,6 +25,11 @@ function isLngLat(c: any): c is LngLat {
 
 function getData(save: MetroSaveData): any {
   return save?.data ?? {};
+}
+
+/** Current saves keep a route's name in `fullName`; older ones used `name`. */
+function routeName(route: any): string {
+  return route.fullName ?? route.name ?? '';
 }
 
 /** Assemble an ordered coordinate line for a route from its track path. */
@@ -86,7 +93,7 @@ export function toGeoJSON(save: MetroSaveData): any {
       properties: {
         kind: 'route',
         id: r.id,
-        name: r.name ?? r.bullet ?? '',
+        name: r.fullName ?? r.name ?? r.bullet ?? '',
         bullet: r.bullet ?? '',
         color: r.color ?? '#888888',
         active: r.active ?? true,
@@ -152,7 +159,7 @@ export function toKML(save: MetroSaveData): string {
     );
     const coordStr = line.map(([lng, lat]) => `${lng},${lat},0`).join(' ');
     routeMarks.push(
-      `<Placemark><name>${xmlEscape(r.name ?? r.bullet ?? r.id)}</name>` +
+      `<Placemark><name>${xmlEscape(r.fullName ?? r.name ?? r.bullet ?? r.id)}</name>` +
         `<styleUrl>#${styleId}</styleUrl>` +
         `<LineString><tessellate>1</tessellate><coordinates>${coordStr}</coordinates></LineString></Placemark>`
     );
@@ -262,13 +269,8 @@ export function toKMZ(save: MetroSaveData): Uint8Array {
 // CSV
 // ---------------------------------------------------------------------------
 
-function csvCell(v: any): string {
-  const s = v === null || v === undefined ? '' : String(v);
-  return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
-}
-
 function toCSV(headers: string[], rows: any[][]): string {
-  return [headers, ...rows].map((r) => r.map(csvCell).join(',')).join('\n') + '\n';
+  return csvFile([headers, ...rows].map((r) => r.map(csvCell).join(',')));
 }
 
 export function stationsToCSV(save: MetroSaveData): string {
@@ -299,7 +301,7 @@ export function routesToCSV(save: MetroSaveData): string {
         (n: number, c: any) => n + (c?.path?.length || 0),
         0
       );
-      return [r.id, r.name ?? '', r.bullet ?? '', r.color ?? '', r.active ?? '', numStations, numSegments];
+      return [r.id, routeName(r), r.bullet ?? '', r.color ?? '', r.active ?? '', numStations, numSegments];
     })
   );
 }
@@ -307,12 +309,75 @@ export function routesToCSV(save: MetroSaveData): string {
 export function tracksToCSV(save: MetroSaveData): string {
   const tracks: any[] = getData(save).tracks || [];
   return toCSV(
-    ['id', 'trackType', 'length', 'points'],
-    tracks.map((t) => [t.id, t.trackType ?? '', t.length ?? '', (t.coords || []).length])
+    ['id', 'trackType', 'length', 'startElevation', 'endElevation', 'points'],
+    tracks.map((t) => [
+      t.id,
+      t.trackType ?? '',
+      t.length ?? '',
+      t.startElevation ?? '',
+      t.endElevation ?? '',
+      (t.coords || []).length,
+    ])
   );
 }
 
-export type ExportFormat = 'geojson' | 'kml' | 'kmz' | 'csv-stations' | 'csv-routes' | 'csv-tracks';
+/** Excel holds about 32,000 characters in a cell; longer items carry on in extra columns. */
+const MAX_CELL = 32000;
+
+/**
+ * Everything in the save, one column per category: lists have one item per row,
+ * groups of settings have one "key: value" per row. For reading, not importing.
+ */
+export function allDataToCSV(save: MetroSaveData): string {
+  const json = (value: any) => JSON.stringify(value) ?? 'null';
+  const columns: { title: string; cells: string[] }[] = [];
+  const addCategory = (name: string, value: any) => {
+    let items: string[];
+    if (Array.isArray(value)) items = value.map(json);
+    else if (value !== null && typeof value === 'object') {
+      items = Object.entries(value).map(
+        ([key, v]) => `${key}: ${typeof v === 'string' ? v : (JSON.stringify(v) ?? '')}`
+      );
+    } else items = [value === null || value === undefined ? '' : String(value)];
+
+    const longest = items.reduce((max, item) => Math.max(max, item.length), 0);
+    const parts = Math.max(1, Math.ceil(longest / MAX_CELL));
+    for (let part = 0; part < parts; part++) {
+      columns.push({
+        title: part === 0 ? name : `${name} (part ${part + 1})`,
+        cells: items.map((item) => item.slice(part * MAX_CELL, (part + 1) * MAX_CELL)),
+      });
+    }
+  };
+
+  addCategory('save', {
+    name: save.name ?? '',
+    cityCode: save.cityCode ?? '',
+    gameSessionId: save.gameSessionId ?? '',
+    timestamp: save.timestamp ?? '',
+  });
+  for (const [key, value] of Object.entries(getData(save))) addCategory(key, value);
+  for (const [key, value] of Object.entries(save._bundle?.mainSave ?? {})) {
+    if (key !== 'data') addCategory(`mainSave.${key}`, value);
+  }
+
+  const height = columns.reduce((max, column) => Math.max(max, column.cells.length), 0);
+  const lines = [columns.map((column) => csvCell(column.title)).join(',')];
+  for (let row = 0; row < height; row++) {
+    lines.push(columns.map((column) => csvCell(column.cells[row])).join(','));
+  }
+  return csvFile(lines);
+}
+
+export type ExportFormat =
+  | 'geojson'
+  | 'kml'
+  | 'kmz'
+  | 'csv-stations'
+  | 'csv-routes'
+  | 'csv-tracks'
+  | 'csv-edit'
+  | 'csv-all';
 
 /**
  * One-shot export dispatcher. Returns a string for text formats and a
@@ -332,6 +397,10 @@ export function exportSave(save: MetroSaveData, format: ExportFormat): string | 
       return routesToCSV(save);
     case 'csv-tracks':
       return tracksToCSV(save);
+    case 'csv-edit':
+      return toEditableCSV(save);
+    case 'csv-all':
+      return allDataToCSV(save);
     default:
       throw new Error(`Unknown export format: ${format}`);
   }

@@ -168,7 +168,16 @@ export async function writeMetroSave(filepath: string, saveData: MetroSaveData):
     if (saveData._bundle && saveData._isBundle && saveData._bundle.mainSave) {
         bundle = saveData._bundle;
         bundle.mainSave.data = saveData.data;
-        bundle.mainSave.stats = stats;
+        // Current saves keep the load screen's summary in `metadata`, older ones in `stats`
+        if (bundle.mainSave.metadata && typeof bundle.mainSave.metadata === 'object') {
+            Object.assign(bundle.mainSave.metadata, stats);
+        } else {
+            bundle.mainSave.stats = stats;
+        }
+        const { timeConfig, elapsedSeconds } = saveData.data;
+        if (timeConfig && typeof timeConfig === 'object' && typeof elapsedSeconds === 'number') {
+            timeConfig.elapsedSeconds = elapsedSeconds;
+        }
         bundle.mainSave.name = saveData.name;
         bundle.mainSave.timestamp = saveData.timestamp;
         bundle.mainSave.cityCode = saveData.cityCode;

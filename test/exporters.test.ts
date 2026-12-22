@@ -84,17 +84,17 @@ test('KMZ: valid ZIP (PK header, EOCD) wrapping doc.kml', () => {
 });
 
 test('CSV exports have headers and rows', () => {
-  const s = stationsToCSV(save).trim().split('\n');
+  const s = stationsToCSV(save).trim().split(/\r?\n/);
   expect(s[0]).toBe('id,name,lng,lat,routeIds,stationType,buildType');
   expect(s.length).toBe(4); // header + 3 stations
   expect(s[1]).toContain('Union Sq');
 
-  const r = routesToCSV(save).trim().split('\n');
+  const r = routesToCSV(save).trim().split(/\r?\n/);
   expect(r[0]).toBe('id,name,bullet,color,active,stations,trackSegments');
   expect(r[1]).toContain('6 Train');
   expect(r[1].endsWith(',2,2')).toBe(true); // 2 stations, 2 track segments
 
-  const t = tracksToCSV(save).trim().split('\n');
-  expect(t[0]).toBe('id,trackType,length,points');
+  const t = tracksToCSV(save).trim().split(/\r?\n/);
+  expect(t[0]).toBe('id,trackType,length,startElevation,endElevation,points');
   expect(t.length).toBe(3);
 });

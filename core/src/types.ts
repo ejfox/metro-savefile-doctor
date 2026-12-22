@@ -55,6 +55,8 @@ export interface Station {
 export interface Route {
   id: string;
   name: string;
+  /** Where current saves keep the route's name */
+  fullName?: string;
   bullet?: string;
   color: string;
   active: boolean;

@@ -58,7 +58,7 @@ export function analyzeRoutes(data: SaveGameData): RouteAnalysisResult {
 
     return {
       id: route.id,
-      name: route.name || '(unnamed)',
+      name: route.fullName || route.name || '(unnamed)',
       color: route.color,
       stopCount: stopIds.length,
       active: route.active,
@@ -85,7 +85,9 @@ export function analyzeRoutes(data: SaveGameData): RouteAnalysisResult {
     if (routeId === 'no-route') {
       routeName = '(no route)';
     } else if (route) {
-      routeName = route.name || route.bullet || route.color || routeId.slice(0, 8);
+      routeName = route.bullet
+        ? `${route.bullet} ${route.fullName ?? ''}`.trim()
+        : route.fullName || route.name || route.color || routeId.slice(0, 8);
     } else {
       // Route not found - show partial ID
       routeName = `Route ${routeId.slice(0, 6)}...`;
@@ -103,19 +105,19 @@ export function analyzeRoutes(data: SaveGameData): RouteAnalysisResult {
   // Identify issues
   const routesWithNoPath = routes
     .filter(r => !r.stCombos?.some(c => c.path && c.path.length > 0))
-    .map(r => r.name || r.id?.slice(0, 8) || 'unknown');
+    .map(r => r.fullName || r.name || r.bullet || r.id?.slice(0, 8) || 'unknown');
 
   const inactiveRoutes = routes
     .filter(r => r.active === false)
-    .map(r => r.name || r.id?.slice(0, 8) || 'unknown');
+    .map(r => r.fullName || r.name || r.bullet || r.id?.slice(0, 8) || 'unknown');
 
   const hiddenRoutes = routes
     .filter(r => r.visible === false)
-    .map(r => r.name || r.id?.slice(0, 8) || 'unknown');
+    .map(r => r.fullName || r.name || r.bullet || r.id?.slice(0, 8) || 'unknown');
 
   const emptyRoutes = routes
-    .filter(r => !r.stopIds || r.stopIds.length === 0)
-    .map(r => r.name || r.id?.slice(0, 8) || 'unknown');
+    .filter(r => !r.stNodes?.length && !r.stopIds?.length)
+    .map(r => r.fullName || r.name || r.bullet || r.id?.slice(0, 8) || 'unknown');
 
   return {
     totalRoutes: routes.length,

@@ -6,6 +6,7 @@
  */
 
 import pako from 'pako';
+import { computeStats } from './edit/stats.js';
 import type { MetroSaveData, SaveStats } from './types.js';
 
 const HEADER_SIZE = 4096;
@@ -115,20 +116,6 @@ function parseHeader(buffer: ArrayBuffer): HeaderData {
 }
 
 /**
- * Recompute header stats from game data.
- * Mirrors the game's MetroFormat.extractStats so the home menu (which reads
- * stats straight from the header without decompressing) shows edited values.
- */
-function computeStats(data: any): SaveStats {
-  const stations = Array.isArray(data?.stations) ? data.stations.length : 0;
-  const routes = Array.isArray(data?.routes) ? data.routes.length : 0;
-  const trains = Array.isArray(data?.trains) ? data.trains.length : 0;
-  const money = typeof data?.money === 'number' ? data.money : 0;
-  const elapsedSeconds = typeof data?.elapsedSeconds === 'number' ? data.elapsedSeconds : 0;
-  return { stations, routes, trains, money, elapsedSeconds };
-}
-
-/**
  * Parse a .metro save from ArrayBuffer
  */
 export function parseMetroBuffer(buffer: ArrayBuffer): MetroSaveData {
@@ -206,7 +193,16 @@ export function serializeMetroSave(saveData: MetroSaveData): ArrayBuffer {
   if (saveData._bundle && saveData._isBundle && saveData._bundle.mainSave) {
     bundle = saveData._bundle;
     bundle.mainSave.data = saveData.data;
-    bundle.mainSave.stats = stats;
+    // Current saves keep the load screen's summary in `metadata`, older ones in `stats`
+    if (bundle.mainSave.metadata && typeof bundle.mainSave.metadata === 'object') {
+      Object.assign(bundle.mainSave.metadata, stats);
+    } else {
+      bundle.mainSave.stats = stats;
+    }
+    const { timeConfig, elapsedSeconds } = saveData.data;
+    if (timeConfig && typeof timeConfig === 'object' && typeof elapsedSeconds === 'number') {
+      timeConfig.elapsedSeconds = elapsedSeconds;
+    }
     bundle.mainSave.name = saveData.name;
     bundle.mainSave.timestamp = saveData.timestamp;
     bundle.mainSave.cityCode = saveData.cityCode;

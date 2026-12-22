@@ -15,6 +15,10 @@
   $: coverageResults = $saveData ? analyzeTrackCoverage($saveData.data) : null;
   $: completenessResults = $saveData ? checkRouteCompleteness($saveData.data) : null;
 
+  // Named here so the text follows the results after every edit
+  $: receipt =
+    routeResults && orphanResults && coverageResults && completenessResults ? getReceiptText() : '';
+
   function getReceiptText(): string {
     if (!routeResults || !orphanResults || !coverageResults || !completenessResults) return '';
 
@@ -76,64 +80,17 @@
   }
 
   async function copyToClipboard() {
-    const text = getReceiptText();
-    await navigator.clipboard.writeText(text);
+    await navigator.clipboard.writeText(receipt);
     showToast('Copied to clipboard!', 'success');
-  }
-
-  function fixOrphanedTracks() {
-    if (!$saveData) return;
-
-    // Get all track IDs that are in routes
-    const tracksInRoutes = new Set<string>();
-    for (const route of $saveData.data.routes || []) {
-      for (const segment of route.path || []) {
-        if (segment.trackId) tracksInRoutes.add(segment.trackId);
-      }
-    }
-
-    // Filter out orphaned tracks
-    const originalCount = $saveData.data.tracks?.length || 0;
-    $saveData.data.tracks = ($saveData.data.tracks || []).filter(
-      track => tracksInRoutes.has(track.id)
-    );
-    const removed = originalCount - ($saveData.data.tracks?.length || 0);
-
-    // Trigger reactivity
-    saveData.set($saveData);
-    showToast(`Removed ${removed} orphaned tracks!`, 'success');
-  }
-
-  function fixEmptyRoutes() {
-    if (!$saveData) return;
-
-    const originalCount = $saveData.data.routes?.length || 0;
-    $saveData.data.routes = ($saveData.data.routes || []).filter(
-      route => (route.path?.length || 0) > 0 || (route.trains?.length || 0) > 0
-    );
-    const removed = originalCount - ($saveData.data.routes?.length || 0);
-
-    // Update stats
-    $saveData.stats.routes = $saveData.data.routes?.length || 0;
-
-    // Trigger reactivity
-    saveData.set($saveData);
-    showToast(`Removed ${removed} empty routes!`, 'success');
   }
 </script>
 
 <div class="analysis-panel">
   <div class="actions">
     <NeonButton color="cyan" small on:click={copyToClipboard}>COPY</NeonButton>
-    {#if orphanResults && orphanResults.orphanedTrackCount > 0}
-      <NeonButton color="orange" small on:click={fixOrphanedTracks}>FIX ORPHANS</NeonButton>
-    {/if}
-    {#if routeResults && routeResults.issues.emptyRoutes.length > 0}
-      <NeonButton color="orange" small on:click={fixEmptyRoutes}>FIX EMPTY</NeonButton>
-    {/if}
   </div>
 
-  <pre class="receipt">{getReceiptText()}</pre>
+  <pre class="receipt">{receipt}</pre>
 </div>
 
 <style>

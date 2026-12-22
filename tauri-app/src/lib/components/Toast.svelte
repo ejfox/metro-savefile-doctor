@@ -11,7 +11,9 @@
 <style>
   .toast {
     position: fixed;
-    bottom: 80px;
+    top: 16px; /* clear of the save bar, and never in the way of a click */
+    pointer-events: none;
+    max-width: 90vw;
     left: 50%;
     transform: translateX(-50%);
     background: var(--bg-panel);
@@ -38,7 +40,7 @@
   @keyframes slideUp {
     from {
       opacity: 0;
-      transform: translateX(-50%) translateY(20px);
+      transform: translateX(-50%) translateY(-20px);
     }
     to {
       opacity: 1;

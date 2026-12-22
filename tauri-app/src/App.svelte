@@ -3,16 +3,18 @@
   import ScrollingCredits from './lib/components/ScrollingCredits.svelte';
   import DropZone from './lib/components/DropZone.svelte';
   import QuickEditPanel from './lib/components/QuickEditPanel.svelte';
+  import ToolsPanel from './lib/components/ToolsPanel.svelte';
+  import World3DPanel from './lib/components/World3DPanel.svelte';
   import ExportPanel from './lib/components/ExportPanel.svelte';
   import AnalysisPanel from './lib/components/AnalysisPanel.svelte';
   import SaveInfoCard from './lib/components/SaveInfoCard.svelte';
   import Toast from './lib/components/Toast.svelte';
   import { currentView, showToast } from './lib/stores/ui';
-  import { isModified, isSaving, saveToFile } from './lib/stores/save';
+  import { isModified, isSaving, saveFileAs, saveToFile } from './lib/stores/save';
 
-  async function handleSave() {
+  async function handleSave(write: () => Promise<boolean>) {
     try {
-      const success = await saveToFile();
+      const success = await write();
       if (success) {
         showToast('Save file written successfully!', 'success');
       }
@@ -35,6 +37,8 @@
         <aside class="sidebar">
           <SaveInfoCard />
           <QuickEditPanel />
+          <ToolsPanel />
+          <World3DPanel />
           <ExportPanel />
         </aside>
         <section class="main-panel">
@@ -46,14 +50,17 @@
 
   {#if $currentView === 'editor'}
     <div class="save-bar" class:modified={$isModified}>
-      <button class="save-button" class:saving={$isSaving} on:click={handleSave} disabled={$isSaving}>
+      <button class="save-button" class:saving={$isSaving} on:click={() => handleSave(saveToFile)} disabled={$isSaving}>
         {#if $isSaving}
           <span class="save-icon spin">⟳</span> SAVING...
         {:else if $isModified}
           <span class="save-icon pulse">●</span> SAVE CHANGES
         {:else}
-          <span class="save-icon">✓</span> EXPORT FILE
+          <span class="save-icon">✓</span> SAVE FILE
         {/if}
+      </button>
+      <button class="save-button" on:click={() => handleSave(saveFileAs)} disabled={$isSaving}>
+        SAVE AS...
       </button>
       {#if $isModified}
         <span class="modified-badge">UNSAVED</span>

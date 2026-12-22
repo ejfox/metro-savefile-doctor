@@ -1,27 +1,52 @@
 <script lang="ts">
   import {
     saveData,
+    loadCount,
+    getSaveName,
     getMoney,
     getElapsedTime,
     getTrainCount,
     updateMoney,
     updateElapsedTime,
     updateTrainCount,
+    updateSaveName,
   } from '../stores/save';
   import { showToast } from '../stores/ui';
   import { formatMoney, formatTime } from '@metro-savefile-doctor/core';
   import NeonButton from './NeonButton.svelte';
   import NeonInput from './NeonInput.svelte';
 
+  let nameInput = '';
   let moneyInput = '';
   let timeInput = '';
   let trainInput = '';
 
-  // Initialize inputs when save data changes
-  $: if ($saveData) {
-    moneyInput = String(getMoney());
-    timeInput = String(getElapsedTime());
-    trainInput = String(getTrainCount());
+  // Refresh an input only when its own value changed, so that applying one
+  // field doesn't wipe what is being typed in another
+  let shown: Record<string, string> = {};
+  function changed(field: string, value: string): boolean {
+    if (shown[field] === value) return false;
+    shown[field] = value;
+    return true;
+  }
+  function refresh() {
+    if (changed('name', getSaveName())) nameInput = shown.name;
+    if (changed('money', String(getMoney()))) moneyInput = shown.money;
+    if (changed('time', String(getElapsedTime()))) timeInput = shown.time;
+    if (changed('trains', String(getTrainCount()))) trainInput = shown.trains;
+  }
+  function forget(_load: number) {
+    shown = {};
+  }
+  $: forget($loadCount);
+  $: if ($saveData) refresh();
+
+  function applyName() {
+    const value = nameInput.trim();
+    if (value) {
+      updateSaveName(value);
+      showToast('Save name updated!', 'success');
+    }
   }
 
   function applyMoney() {
@@ -53,6 +78,14 @@
   <h3 class="panel-title">QUICK EDIT</h3>
 
   <div class="field">
+    <label class="field-label">SAVE NAME (shown in game)</label>
+    <div class="field-row">
+      <NeonInput bind:value={nameInput} placeholder="save name" />
+      <NeonButton color="green" small on:click={applyName}>SET</NeonButton>
+    </div>
+  </div>
+
+  <div class="field">
     <label class="field-label">MONEY</label>
     <div class="field-row">
       <NeonInput bind:value={moneyInput} type="number" placeholder="0" />
@@ -62,7 +95,7 @@
   </div>
 
   <div class="field">
-    <label class="field-label">ELAPSED TIME (seconds)</label>
+    <label class="field-label">GAME TIME (seconds)</label>
     <div class="field-row">
       <NeonInput bind:value={timeInput} type="number" placeholder="0" />
       <NeonButton color="green" small on:click={applyTime}>SET</NeonButton>
@@ -71,7 +104,7 @@
   </div>
 
   <div class="field">
-    <label class="field-label">TRAIN COUNT</label>
+    <label class="field-label">OWNED TRAINS (fleet)</label>
     <div class="field-row">
       <NeonInput bind:value={trainInput} type="number" placeholder="0" />
       <NeonButton color="green" small on:click={applyTrains}>SET</NeonButton>

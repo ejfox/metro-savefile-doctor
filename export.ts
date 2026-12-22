@@ -6,7 +6,8 @@
  *   tsx export.ts <save.metro|save.json> <format> [output]
  *   bun export.ts  <save.metro|save.json> <format> [output]
  *
- * Formats: geojson | kml | kmz | csv-stations | csv-routes | csv-tracks
+ * Formats: geojson | kml | kmz | csv-stations | csv-routes | csv-tracks |
+ *          csv-edit | csv-all
  *
  * If [output] is omitted, the file is written next to the save with the
  * appropriate extension (e.g. my-city.geojson).
@@ -25,6 +26,8 @@ const EXT: Record<ExportFormat, string> = {
   'csv-stations': 'stations.csv',
   'csv-routes': 'routes.csv',
   'csv-tracks': 'tracks.csv',
+  'csv-edit': 'editable.csv',
+  'csv-all': 'all-data.csv',
 };
 
 async function loadSave(file: string): Promise<MetroSaveData> {
@@ -44,7 +47,7 @@ async function loadSave(file: string): Promise<MetroSaveData> {
 async function main() {
   const [file, format, output] = process.argv.slice(2);
   if (!file || !format) {
-    console.error('Usage: export.ts <save.metro|save.json> <geojson|kml|kmz|csv-stations|csv-routes|csv-tracks> [output]');
+    console.error('Usage: export.ts <save.metro|save.json> <geojson|kml|kmz|csv-stations|csv-routes|csv-tracks|csv-edit|csv-all> [output]');
     process.exit(1);
   }
   if (!(format in EXT)) {
